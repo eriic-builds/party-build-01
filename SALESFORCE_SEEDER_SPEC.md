@@ -1,0 +1,25 @@
+# Salesforce demo data seeder specification
+
+Build a headless Python 3 tool in this repository, using the standard library unless repository conventions dictate otherwise. No Salesforce CLI is required. The target is a fictional sales pipeline in the authorized Developer Edition org at `https://orgfarm-18e73a4dee-dev-ed.develop.my.salesforce.com`. Its organization ID and credentials are not yet available; do not connect or write until separately configured and authorized.
+
+## Dataset and commands
+
+Provide `python3 seed_salesforce.py --dry-run` and `python3 seed_salesforce.py --seed`. With no option, show help or preview, never write. The offline preview requires neither credentials nor network and shows all fields and relationships for exactly three fictional Accounts, one Contact per Account and one Opportunity per Account. Use recognizable demo names, `example.com` email addresses, no real customer data, and three plausible pipeline stages. Use standard fields: Account Name and Description; Contact FirstName, LastName, Email and AccountId; Opportunity Name, StageName, CloseDate, Amount and AccountId. Put a fixed distinctive seed marker in each Account Description. Generate one in-memory dataset for preview and submission; document if relative dates differ between separate invocations. Do not silently change data to accommodate org validation. Dashboards, custom objects and automated resets are out of scope.
+
+## Configuration and safety
+
+Live mode requires `SALESFORCE_INSTANCE_URL`, `SALESFORCE_ORG_ID`, `SALESFORCE_CLIENT_ID`, and `SALESFORCE_CLIENT_SECRET`. No default org or embedded live URL. Require an explicit HTTPS Salesforce My Domain URL; reject malformed URLs, paths, queries and untrusted hosts. Disable redirects for authenticated requests. Validate the returned instance URL as an HTTPS Salesforce host before sending a bearer token. Never print or commit credentials, tokens or authorization headers, including in errors.
+
+Authenticate with OAuth client credentials at the configured My Domain token endpoint. Before any record write query `SELECT Id, OrganizationType, IsSandbox FROM Organization`, require exactly one result, and compare the ID to the configured expected org ID, correctly normalizing valid 15- and 18-character Salesforce IDs. Allow only the explicitly targeted Developer Edition org. Confirm the exact Developer Edition `OrganizationType` API value from authoritative Salesforce documentation or an authorized read-only query of the target org. Fail closed if unknown or mismatched; do not infer safety from hostname or IsSandbox alone. If identity, edition, permissions or configuration cannot be verified, exit nonzero without writing. Do not guess the value or weaken checks to pass tests.
+
+## Writes and failure handling
+
+Before creating records, query Account Description for the marker, escaping SOQL values correctly. If any match is visible, stop and instruct the operator to inspect it; never automatically overwrite or delete. Explain that sharing and field visibility can hide records and concurrent runs can both pass the check; operators must not run seeds concurrently.
+
+Submit one Salesforce Composite Graph with nine create operations. Link Contacts and Opportunities with documented case-sensitive references such as `@{account1.id}`. A failed subrequest rolls back the graph. Inspect the matching graphId, isSuccessful and all nine subresponses; HTTP 200 alone is insufficient. On confirmed success print the org ID and created IDs or links. On confirmed failure report Salesforce errors. If submission times out, the connection drops, or the response is malformed, incomplete or uninterpretable, report an unknown outcome, do not automatically retry, and tell the operator to inspect Salesforce for the marker, accounting for visibility limitations.
+
+## Setup and acceptance
+
+Document finding the Organization ID in Setup → Company Information; configuring an External Client App with client credentials, `api` scope and a Run As user with API access and required object and field read/create permissions; and storing credentials securely in environment variables or a local secret store. Runtime must be headless, although one-time app setup may require a browser. Document commands, expected output, repeat-run limitations, manual Salesforce UI verification and troubleshooting for validation rules, required fields, stage values and automation.
+
+Write meaningful mocked HTTP tests for offline preview and relationships; missing configuration and untrusted URLs; ID normalization, mismatch and rejected or unknown editions without writes; graph relationships and failures including HTTP 200 with failed subrequests; existing markers, ambiguous failures and malformed responses without retries; and secret redaction. Run the tests and documented preview. Live acceptance requires authorized credentials, a successful seed and manual verification of all three linked record sets in Salesforce. If unavailable, report live validation as unverified.
